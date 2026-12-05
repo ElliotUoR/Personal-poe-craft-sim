@@ -2,7 +2,7 @@
 
 Copies the donor's whole <Tree> (passives, masteries, ascendancy, socket->jewel map),
 every jewel the donor has socketed in the tree (incl. cluster jewels), and optionally
-donor items for named equipment slots (e.g. Amulet). Everything else (gear, gems,
+donor items for named equipment slots (e.g. Amulet), and with --skills the donor's gems. Everything else (gear, gems,
 config, level, bandit, pantheon) stays the target's.
 
 Usage: python graft_build.py TARGET.xml DONOR.xml OUT.xml [--slot Amulet ...]
@@ -16,6 +16,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("target"); ap.add_argument("donor"); ap.add_argument("out")
     ap.add_argument("--slot", action="append", default=[], help="equipment slot to take from the donor")
+    ap.add_argument("--skills", action="store_true", help="also take the donor's <Skills> (gem setups, levels, quality)")
     a = ap.parse_args()
     tgt, don = ET.parse(a.target), ET.parse(a.donor)
     troot, droot = tgt.getroot(), don.getroot()
@@ -64,6 +65,16 @@ def main():
             ts[0].set("itemId", nid)
         else:
             ET.SubElement(tset, "Slot", {"name": slot, "itemId": nid})
+    # 3. skills (gem links, levels, quality, main skill selection)
+    if a.skills:
+        tsk, dsk = troot.find("Skills"), droot.find("Skills")
+        idx = list(troot).index(tsk)
+        troot.remove(tsk)
+        troot.insert(idx, ET.fromstring(ET.tostring(dsk)))
+        tb, db = troot.find("Build"), droot.find("Build")
+        for k in ("mainSocketGroup",):
+            if db.get(k):
+                tb.set(k, db.get(k))
     tgt.write(a.out, encoding="UTF-8", xml_declaration=True)
     print(f"wrote {a.out}: copied {len(copied)} donor item(s); slots {a.slot or '-'}")
 
